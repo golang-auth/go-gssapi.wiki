@@ -2,7 +2,7 @@
 
 # Synopsys
 This document outlines a proposed specification for [Go language](https://go.dev/) bindings for the
-GSSAPI Version 2 update 1, as described in the language-neutral 
+GSSAPI Version 2 update 1, as described in the language-neutral
 [RFC 2743](https://datatracker.ietf.org/doc/html/rfc2743).
 
 Although it is not as comprehensive as an RFC, it provides sufficient detail to enable the
@@ -38,10 +38,10 @@ Library developers can instantiate a GSSAPI provider using this identifier. This
 application developers or end users to choose a GSSAPI implementation that meets their
 application's or site's requirements without modifying any third-party library code.
 
-For example, the developers of an LDAP or HTTP service would write code against the 
-[Go GSSAPI interface](#gssapi-interface) interface and might select a default GSSAPI provider, 
-such as [`go-gssapi-c`](https://github.com/golang-auth/go-gssapi-c)). The developers of 
-applications using these LDAP or HTTP services would then choose a GSSAPI implementation based 
+For example, the developers of an LDAP or HTTP service would write code against the
+[Go GSSAPI interface](#gssapi-interface) interface and might select a default GSSAPI provider,
+such as [`go-gssapi-c`](https://github.com/golang-auth/go-gssapi-c)). The developers of
+applications using these LDAP or HTTP services would then choose a GSSAPI implementation based
 on their specific needs and arrange for it to be compiled and linked.
 
 The provider registration interface is defined as :
@@ -54,8 +54,8 @@ func RegisterProvider(name string, f ProviderFactory)
 func NewProvider(name string) Provider
 ```
 GSSAPI providers must register themselves by calling `RegisterProvider` in their `init()`
-function. Providers should document the unique name used in their call to `RegisterProvider`. 
-This unique name is then used by consumer code to instantiate the desired GSSAPI implementation 
+function. Providers should document the unique name used in their call to `RegisterProvider`.
+This unique name is then used by consumer code to instantiate the desired GSSAPI implementation
 using the `NewProvider` method.
 
 
@@ -65,7 +65,7 @@ This example assumes two Go GSSAPI providers - "MIT" and "Native".  The develope
 implementations would register themselves as such:
 
 [MIT implementation]
-```go 
+```go
 import "github.com/golang-auth/go-gssapi/v3"
 
 // advertise this value to consumers of the Provider
@@ -315,18 +315,24 @@ The Go bindings define the `GssapiExtension` type to represent non-standard GSSA
 type GssapiExtension int
 
 const (
-    GssapiExtHasChannelBound         GssapiExtension = iota
-    GssapiExtHasInquireSecContextByOid
-    GssapiExtInquireName
-    GssapiExtHasGetNameAttributes
-    GssapiExtHasSetNameAttributes
-    GssapiExtHasDeleteNameAttributes
-    GssapiExtHasExportNameComposite
-    GssapiExtHasIndicateMechsByAttrs
-    GssapiExtHasInquireAttrsForMech
-    GssapiExtHasDisplayMechAttr
+    HasExtChannelBound           GssapiExtension = iota
+    HasExtInquireSecContextByOid                 // GDF : https://ogf.org/documents/GFD.24.pdf
+    HasExtLocalname                              // Solaris?
+    HasExtRFC6680                                // RFC 6680 naming extensions
+    HasExtRFC5587                                // RFC 5587 mech inquiry extensions
 )
 ```
+
+
+### Quality of Protection (QoP)
+
+The Go bindings define the `QoP` type to represent quality of protection values:
+
+```go
+type QoP uint
+```
+
+This type is used in various security context operations like `GetMIC`, `VerifyMIC`, `Wrap`, `Unwrap`, and `WrapSizeLimit`. A zero value represents the default quality of protection.
 
 ### Object Identifier Sets
 
@@ -346,8 +352,8 @@ type Provider interface {
 	InitSecContext(name GssName, opts ...InitSecContextOption) (SecContext, error)
 	AcceptSecContext(cred Credential, cb *ChannelBinding) (SecContext, error)
 	ImportSecContext(b []byte) (SecContext, error)
- 	InquireNamesForMech(m GssMech) ([]GssNameType, error)
-  IndicateMechs() ([]GssMech, error)
+	InquireNamesForMech(m GssMech) ([]GssNameType, error)
+	IndicateMechs() ([]GssMech, error)
 	HasExtension(e GssapiExtension) bool
 }
 ```
@@ -397,7 +403,7 @@ type GssMech interface {
 
 The `gssMechImp` implementation is provided as a convenience for provider implementations
 and clients of the interface.  It supports the known mechanisms `GSS_MECH_KRB5`, `GSS_MECH_IAKERB`,
-and `GSS_MECH_SPNEGO`.
+`GSS_MECH_SPNEGO`, and `GSS_MECH_SPKM`.
 
 An implementation may need to obtain a `GssMech` from an OID. The standard implementation offers
 the following function for use with `gssMechImpl`:
@@ -406,11 +412,54 @@ the following function for use with `gssMechImpl`:
 func MechFromOid(oid Oid) (gssMechImpl, error)
 ```
 
- If a provider needs to support a different mechanism, it can be added to `gssMechImpl` via a pull
+If a provider needs to support a different mechanism, it can be added to `gssMechImpl` via a pull
 request to the go-gssapi repository. Alternatively, a new implementation of `GssMech` can be
 created for use by that GSSAPI implementation. Depending on the requirements, a replacement for
 `MechFromOid` may also need to be provided for the new mechanism.
 
+### Mechanism Attributes (RFC 5587)
+
+The Go bindings support mechanism attributes as defined in RFC 5587. The `GssMechAttr` interface
+represents mechanism attributes:
+
+```go
+type GssMechAttr interface {
+    Oid() Oid
+    OidString() string
+    String() string
+    Display() (string, string, string, error) // RFC 5587 § 3.4.4
+}
+```
+
+The standard implementation provides many well-known mechanism attributes including:
+
+- `GSS_MA_MECH_CONCRETE`, `GSS_MA_MECH_PSEUDO`, `GSS_MA_MECH_COMPOSITE` - Mechanism types
+- `GSS_MA_AUTH_INIT`, `GSS_MA_AUTH_TARG` - Authentication capabilities
+- `GSS_MA_DELEG_CRED` - Credential delegation support
+- `GSS_MA_INTEG_PROT`, `GSS_MA_CONF_PROT` - Protection services
+- `GSS_MA_REPLAY_DET`, `GSS_MA_OOS_DET` - Message ordering detection
+- `GSS_MA_CBINDINGS` - Channel binding support
+- And many others as defined in RFC 5587
+
+Providers can optionally implement `GssMechExtRFC5587` to provide mechanism attribute inquiry:
+
+```go
+type GssMechExtRFC5587 interface {
+    GssMech
+    InquireAttrs() ([]GssMechAttr, error) // RFC 5587 § 3.4.3
+}
+```
+
+And the `ProviderExtRFC5587` interface for indicating mechanisms by attributes:
+
+```go
+type ProviderExtRFC5587 interface {
+    Provider
+    IndicateMechsByAttrs([]GssMechAttr, []GssMechAttr, []GssMechAttr) ([]GssMech, error) // RFC 5587 § 3.4.2
+}
+```
+
+Provider support for RFC 5587 can be determined with a call to `HasExtension(HasExtRFC5587)`.
 
 ### Credentials
 
@@ -468,6 +517,33 @@ type SecContextInfo struct {
     ProtectionReady  bool
     Transferrable    bool
 }
+```
+
+### Context Flags
+
+The `ContextFlag` type represents security context request and status flags:
+
+```go
+type ContextFlag uint32
+
+// GSS-API context flags
+const (
+    ContextFlagDeleg    ContextFlag = 1 << iota // delegate credentials
+    ContextFlagMutual                           // request mutual authentication
+    ContextFlagReplay                           // enable replay detection
+    ContextFlagSequence                         // enable sequence detection
+    ContextFlagConf                             // request confidentiality
+    ContextFlagInteg                            // request integrity
+    ContextFlagAnon                             // anonymous authentication
+
+    // extensions
+    ContextFlagChannelBound = 0x800 // require channel bindings
+
+    // Microsoft extensions - see RFC 4757 § 7.1
+    ContextFlagDceStyle      = 0x1000 // add extra AP-REP from client to server
+    ContextFlagIdentify      = 0x2000 // server should identify but not impersonate
+    ContextFlagExtendedError = 0x4000 // return Windows status codes
+)
 ```
 
 Security contexts are constructed using the `Provider` methods `InitSecContext`, `AcceptSecContext` and
@@ -561,6 +637,12 @@ codes defined by RFC 2743. These variables implement the `error` interface:
 | `InfoOldToken`            | GSS_S_OLD_TOKEN               |
 | `InfoUnseqToken`          | GSS_S_UNSEQ_TOKEN             |
 | `InfoGapToken`            | GSS_S_GAP_TOKEN               |
+
+It also defines these extensions:
+| *Variable*       | *Value*             | Extension |
+| ---------------- | ------------------- | --------- |
+| `ErrBadMechAttr` | GSS_S_BAD_MECH_ATTR | RFC 5587  |
+
 
 These values are returned by `InfoStatus.Unwrap()` and `FatalStatus.Unwrap()`.
 
@@ -739,7 +821,7 @@ This method implements `GSS_Canonicalize_name` from RFC 2743 § 2.4.14.
 #### `Export() (exp []byte, err error)`
 
 This method creates an exported byte representation of a mechanism name (MN) that is the result of
-a call to [`CanonicalizeName()`](#canonicalizemech-gssmech-name-gssname-err-error) or 
+a call to [`CanonicalizeName()`](#canonicalizemech-gssmech-name-gssname-err-error) or
 [`Provider.AcceptSecContext()`](#acceptseccontextcred-credential-inputtoken-byte-ctx-seccontext-tok-byte-err-error).
 It corresponds to the `GSS_Export_name` call defined in RFC 2743 § 2.4.15.
 
@@ -760,6 +842,57 @@ This method implements `GSS_Duplicate_name` from RFC 2743 § 2.4.16.
 
 The output name remains valid even if the source name is released.
 
+### Name Extensions
+
+The Go bindings support several name extensions beyond the basic `GssName` interface:
+
+#### RFC 6680 Naming Extensions
+
+Names that support RFC 6680 composite name features implement the `GssNameExtRFC6680` interface:
+
+```go
+type GssNameExtRFC6680 interface {
+    GssName
+    DisplayExt(GssNameType) (string, error)           // RFC 6680 § 7.3
+    Inquire() (InquireNameInfo, error)                // RFC 6680 § 7.4
+    GetAttributes(string) (NameAttributes, error)     // RFC 6680 § 7.5
+    SetAttributes(bool, string, []string) error       // RFC 6680 § 7.6
+    DeleteNameAttributes(string) error                // RFC 6680 § 7.7
+    ExportComposite() ([]byte, error)                 // RFC 6680 § 7.8
+}
+```
+
+Supporting types for RFC 6680:
+
+```go
+type InquireNameInfo struct {
+    IsMechName bool
+    Mech       GssMech
+    Attributes []string
+}
+
+type NameAttributes struct {
+    Authenticated bool
+    Complete      bool
+    Values        []string
+    DisplayValues []string
+}
+```
+
+Provider support for RFC 6680 can be verified with a call to HasExension(HasExtRFC6680)
+
+#### Local Name Extension
+
+For systems that support local name mapping, names may implement the `GssNameExtLocalname` interface:
+
+```go
+type GssNameExtLocalname interface {
+    GssName
+    Localname(GssMech) (string, error)
+}
+```
+
+Provider local name support can be checked with a call to HasExtension(HasExtLocalname)
 
 ### Instantiating names
 
