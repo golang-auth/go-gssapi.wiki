@@ -962,10 +962,8 @@ Returns information about the credential, implementing the `GSS_Inquire_cred` ca
   - `err`: error if one occurred, otherwise nil
 
 The `InitiatorExpiry` and `AcceptorExpiry` fields of `info` are only populated if the credential
-contains initiator and acceptor credential elements, respectively. A `nil` value represents
-unsupported or indefinite lifetime, and the zero time value represents an expired credential. For
-multi-mechanism credentials, the lifetimes represent the shortest lifetime of the elements in the
-credential.
+contains initiator and acceptor credential elements, respectively. For multi-mechanism credentials,
+the lifetimes represent the shortest lifetime of the elements in the credential.
 
 The `Usage` field represents the types of credentials (accept, initiator, or both) held.
 
@@ -1034,19 +1032,19 @@ interface provides methods to construct new contexts.
 
 ```go
 type SecContext interface {
-    Delete() ([]byte, error)                 // RFC 2743 § 2.2.3
-    ProcessToken([]byte) error               // RFC 2743 § 2.2.4
-    ExpiresAt() (*time.Time, error)          // RFC 2743 § 2.2.5
-    Inquire() (*SecContextInfo, error)       // RFC 2743 § 2.2.6
-    WrapSizeLimit(bool, uint) (uint, error)  // RFC 2743 § 2.2.7
-    Export() ([]byte, error)                 // RFC 2743 § 2.2.8
-    GetMIC([]byte) ([]byte, error)           // RFC 2743 § 2.3.1
-    VerifyMIC([]byte, []byte) error          // RFC 2743 § 2.3.2
-    Wrap([]byte, bool) ([]byte, bool, error) // RFC 2743 § 2.3.3
-    Unwrap([]byte) ([]byte, bool, error)     // RFC 2743 § 2.3.4
+        Delete() ([]byte, error)
+        ProcessToken([]byte) error
+        ExpiresAt() (*GssLifetime, error)
+        Inquire() (*SecContextInfo, error)
+        WrapSizeLimit(bool, uint, QoP) (uint, error)
+        Export() ([]byte, error)
+        GetMIC([]byte, QoP) ([]byte, error)
+        VerifyMIC([]byte, []byte) (QoP, error)
+        Wrap([]byte, bool, QoP) ([]byte, bool, error)
+        Unwrap([]byte) ([]byte, bool, QoP, error)
 
-    ContinueNeeded() bool
-    Continue([]byte) ([]byte, error)
+        ContinueNeeded() bool
+        Continue([]byte) ([]byte, error)
 }
 
 type SecContextInfo struct {
@@ -1108,12 +1106,9 @@ output of `Delete()` from the peer.
 `GSS_Context_time` from RFC 2743 § 2.2.5.
 
 - **Output:**
- -  `lifetime`: Lifetime information including status and expiry time, or nil if context expiry is
-   not supported
+ -  `lifetime`: Lifetime information including status and optional expiry time
  -  `err`: Error if one occurred, otherwise nil
 
-It is not an error for context expiry to be unsupported by the provider or mechanism; in this case,
-both `lifetime` and `err` will be `nil`.
 
 #### `Inquire() (info *SecContextInfo, err error)`
 
