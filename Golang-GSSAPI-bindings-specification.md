@@ -270,7 +270,13 @@ nil Oid value does not have any special meaning.
 
 ### Channel Bindings
 
-The Go bindings define the `ChannelBinding` type to represent channel binding information:
+The Go bindings define the `ChannelBinding` type to represent channel binding information as
+described in RFC 5554.  A set of address families are specified according to RFC 2744 § 3.11.
+
+Channel bindings provide additional security by cryptographically binding the GSSAPI
+authentication to properties of the underlying communication channel, making it more
+difficult for a man in the middle to hijack the connection.
+
 
 ```go
 type ChannelBinding struct {
@@ -315,7 +321,7 @@ The Go bindings define the `GssapiExtension` type to represent non-standard GSSA
 type GssapiExtension int
 
 const (
-    HasExtChannelBound           GssapiExtension = iota
+    HasExtChannelBindingSignalling   GssapiExtension = iota
     HasExtInquireSecContextByOid                 // GDF : https://ogf.org/documents/GFD.24.pdf
     HasExtLocalname                              // Solaris?
     HasExtRFC6680                                // RFC 6680 naming extensions
