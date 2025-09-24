@@ -1,48 +1,87 @@
-**THIS IS A WORK IN PROGRESS AN RELATED TO AN UNRELESAED DEV VERSION OF THIS PROJECT**
+**THIS IS A WORK IN PROGRESS AND RELATES TO AN UNRELEASED DEV VERSION OF THIS PROJECT**
 
-# Synopsys
+# Table of Contents
+
+- [Synopsis](#synopsis)
+- [Provider Registration Interface](#provider-registration-interface)
+  - [Example](#example)
+  - [Registration Interface](#registration-interface)
+- [GSSAPI Interface](#gssapi-interface)
+  - [Calling Conventions and Data Types](#calling-conventions-and-data-types)
+    - [Integer Types](#integer-types)
+    - [Boolean Type](#boolean-type)
+    - [Strings](#strings)
+    - [Opaque Data Types](#opaque-data-types)
+    - [Object Identifiers (OIDs)](#object-identifiers-oids)
+    - [Channel Bindings](#channel-bindings)
+    - [GSSAPI Extensions](#gssapi-extensions)
+    - [Quality of Protection (QoP)](#quality-of-protection-qop)
+    - [Object Identifier Sets](#object-identifier-sets)
+    - [Provider](#provider)
+    - [Names](#names)
+    - [Mechanisms](#mechanisms)
+    - [Mechanism Attributes (RFC 5587)](#mechanism-attributes-rfc-5587)
+    - [Credentials](#credentials)
+    - [Security Contexts](#security-contexts)
+    - [Context Flags](#context-flags)
+  - [Status Values](#status-values)
+- [GSSAPI Primitives](#gssapi-primitives)
+  - [Names](#names-1)
+    - [Name Types](#name-types)
+    - [GssName Interface](#gssname-interface)
+    - [Name Extensions](#name-extensions)
+    - [Instantiating Names](#instantiating-names)
+  - [Credentials](#credentials-1)
+    - [Supporting Types](#supporting-types)
+    - [Credential Interface](#credential-interface)
+    - [Instantiating Credentials](#instantiating-credentials)
+  - [Security Contexts](#security-contexts-1)
+    - [SecContext Interface](#seccontext-interface)
+  - [Provider](#provider-1)
+    - [Context Initialization Options](#context-initialization-options)
+
+# Synopsis
 This document outlines a proposed specification for [Go language](https://go.dev/) bindings for the
 GSSAPI Version 2 update 1, as described in the language-neutral
-[RFC 2743](https://datatracker.ietf.org/doc/html/rfc2743).
+[RFC 2743](https://datatracker.ietf.org/doc/html/rfc2743) and various supplementary RFCs and other
+documents.
 
 Although it is not as comprehensive as an RFC, it provides sufficient detail to enable the
 development of compatible implementations. Generic information about GSSAPI, its features, and usage
 is not repeated here; refer to other documentation, including the RFCs, for those details.
 
-The specification sets a standard for implementing GSSAPI providers in Go, which can then be used
-by developers of GSSAPI clients and servers through an interface.
+The Go specification includes a set of interfaces that can be implemented by different providers
+so as to provide a consistent API for developers of GSSAPI servers and clients.  Those devlopers
+import a well known module path that provides the interfaces they code to, in any source code
+files that make use of the GSSAPI.  Then individual providers can be hidden-imported at a higher
+level such as the main package to effect the implementation used by the application.  This works
+well when the developers of the application itself, and the libraries it uses that are using GSSAPI,
+are different : the library developer doesn't need to make any assumptions about the preferences
+of the applications that will use their library.
 
-In languages like C, users can select a GSSAPI implementation (provider) during the compilation of
-the target binary using linker flags (e.g., -lgssapi for Heimdal or -lgssapi_krb5 for MIT).
+This brings the specification close to the experience in languages such as C where developers code
+to an interface defined in a set of headers and the application links to a target implementation
+at build time.
 
-However, in Go, a provider must be instantiated at compile time. We don't want developers writing
-GSSAPI clients and servers to hardcode the GSSAPI implementation, as this would defeat the purpose
-of having an interface. Therefore, the Go specification includes a provider registration interface
-on top of the functionality described in RFC 2743. This approach is similar to the
+In support of implementation indepenence, the Go specification includes a provider registration interface on top of the functionality described in RFC 2743. This approach is similar to the
 [`GSSManager functionality`](https://datatracker.ietf.org/doc/html/rfc8353#section-7.1) in the
 Java specification.
-
-The developer of the target binary can load their preferred choice of provider.  The ID of the
-provider is passed to the library that uses GSSAPI, which can instantiate the preferred provider
-using the registration interface.  Library developers can chooses a default provider and allow
-that choice to be overridden based on user or site preferences or policy.
 
 
 
 # Provider registration interface
 
-To offer flexibility to developers of target applications, this specification includes a mechanism
-for provider implementors to register their provider using a unique identifier.
+In order to offer flexibility to developers of target applications, this specification includes a mechanism for provider implementors to register their provider using a unique identifier.
 
-Library developers can instantiate a GSSAPI provider using this identifier. This allows
+Code that uses the GSSAPI can instantiate a provider using this identifier. This allows
 application developers or end users to choose a GSSAPI implementation that meets their
-application's or site's requirements without modifying any third-party library code.
+application or site requirements without modifying potentially third-party library code
+that is the ultimate user of the GSSAPI.
 
-For example, the developers of an LDAP or HTTP service would write code against the
-[Go GSSAPI interface](#gssapi-interface) interface and might select a default GSSAPI provider,
-such as [`go-gssapi-c`](https://github.com/golang-auth/go-gssapi-c)). The developers of
-applications using these LDAP or HTTP services would then choose a GSSAPI implementation based
-on their specific needs and arrange for it to be compiled and linked.
+As an example, the developers of an LDAP client library would write code against the generic
+[Go GSSAPI interface](#gssapi-interface) interface by importing `github.com/golang-auth/go-gssapi/v3` into the library source code.  That library can then be published and used by applications
+that can select their preferred GSSAPI provider (such as [`go-gssapi-c`](https://github.com/golang-auth/go-gssapi-c)) by silent-importing it and passing its ID to the LDAP library.
+
 
 The provider registration interface is defined as :
 
@@ -61,18 +100,15 @@ using the `NewProvider` method.
 
 ## Example
 
-This example assumes two Go GSSAPI providers - "MIT" and "Native".  The developers of those two
-implementations would register themselves as such:
+This example assumes two Go GSSAPI providers - "MIT" and "PureGo".  The developers of those two
+implementations would register the providers as such:
 
 [MIT implementation]
 ```go
 import "github.com/golang-auth/go-gssapi/v3"
 
-// advertise this value to consumers of the Provider
-const LIBID = "MIT"
-
 func init() {
-    gssapi.RegisterProvider(LIBID, New)
+    gssapi.RegisterProvider("MIT", New)
 }
 
 // implements gssapi.Provider
@@ -84,15 +120,12 @@ func New() gssapi.Provider {
 ```
 
 
-[Native implementation]
+[PureGo implementation]
 ```go
 import "github.com/golang-auth/go-gssapi/v3"
 
-// advertise this value to consumers of the Provider
-const LIBID = "Native"
-
 func init() {
-    gssapi.RegisterProvider(LIBID, New)
+    gssapi.RegisterProvider("PureGo", New)
 }
 
 // implements gssapi.Provider
@@ -103,8 +136,12 @@ func New() gssapi.Provider {
 }
 ```
 
-[library code that uses GSSAPI (say github.com/golang-auth/ldap)]
+The developer of the example LDAP client library would code against the
+generic GSSAPI interface, possibly chooseing a default provider implemetation:
+
 ```go
+package ldap
+
 import "github.com/golang-auth/go-gssapi/v3"
 
 // the developer of the LDAP library specifies MIT as the default provider
@@ -116,12 +153,13 @@ type LDAP struct {
 
 func New() *LDAP {
     return &LDAP {
+        // instantiate a provider
         gss: gssapi.NewProvider(Libname)
     }
 }
 
 func (l *LDAP) DoThing() error{
-  name, err := l.gss.ImportName("foo", gssapi.GSS_KRB5_NT_PRINCIPAL_NAME)
+  name, err := l.gss.ImportName("foo", gssapi.GSS_NT_USER_NAME)
   if err != nil {
         return err
   }
@@ -129,19 +167,23 @@ func (l *LDAP) DoThing() error{
 }
 ```
 
-[Application using github.com/golang-auth/ldap]
+An application making use of the example LDAP client library can import its
+preferred GSSAPI implementation and communicate the preference to the LDAP
+library:
+
 ```go
 package main
 
 import (
-    _ "github.com/golang-auth/go-gssapi-native" // load our preferred provider
+    _ "github.com/golang-auth/go-gssapi-purego" // load our preferred provider
     "github.com/golang-auth/ldap"
 )
 
 // this application prefers the Native GSSAPI provider
-var gsslib = "Native"
+var gsslib = "PureGo"
 
 func main() {
+  // there are many ways the provider preference can be passed to the library
   ldap.Libname = gsslib
 
   l := ldap.New()
@@ -149,11 +191,6 @@ func main() {
 }
 ```
 
-The entity compiling the application can choose a custom GSSAPI provider using linker flags, eg:
-```bash
- go build -ldflags '-X main.gsslib=MY-PROVIDER'
-
-```
 
 ## Registration interface
 
@@ -198,15 +235,12 @@ not registered.
 
 ## Calling Conventions and Data Types
 
-The language-neutral specification defines a set of routines comprising the API. Similar to Java
-([RFC 2853 § 4](https://datatracker.ietf.org/doc/html/rfc2853)), Go offers an environment that
-eliminates the need for several support calls related to memory management ([RFC 2743 §
+The language-neutral specification (RFC 2743) defines a set of routines comprising the API. Similar to Java ([RFC 2853 § 4](https://datatracker.ietf.org/doc/html/rfc2853)), Go offers an environment that eliminates the need for several support calls related to memory management ([RFC 2743 §
 2.4](https://datatracker.ietf.org/doc/html/rfc2743#page-68)). Furthermore, Go interfaces
 encapsulate GSSAPI primitives and the corresponding calls, resulting in a streamlined and
-idiomatic API familiar to seasoned Go developers. If a provider wraps an existing binding (such as
+idiomatic API familiar to Go developers. If a provider wraps an existing binding (such as
 the MIT C binding), it is responsible for managing the memory of temporary buffers. These details
 should remain hidden from clients using the Go interface.
-
 
 
 ### Integer Types
@@ -271,7 +305,7 @@ nil Oid value does not have any special meaning.
 ### Channel Bindings
 
 The Go bindings define the `ChannelBinding` type to represent channel binding information as
-described in RFC 5554.  A set of address families are specified according to RFC 2744 § 3.11.
+described in [RFC 5554](https://www.rfc-editor.org/rfc/rfc5554).  A set of address families are specified according to RFC 2744 § 3.11.
 
 Channel bindings provide additional security by cryptographically binding the GSSAPI
 authentication to properties of the underlying communication channel, making it more
@@ -315,17 +349,28 @@ const (
 
 ### GSSAPI Extensions
 
-The Go bindings define the `GssapiExtension` type to represent non-standard GSSAPI extensions:
+The Go bindings define the `GssapiExtension` type to identity GSSAPI extensions:
 
 ```go
 type GssapiExtension int
 
 const (
+    // HasExtChannelBindingSignalling indicates support for GSS_CHANNEL_BOUND_FLAG
+    // see https://web.mit.edu/Kerberos/krb5-latest/doc/appdev/gssapi.html#channel-binding-behavior-and-gss-c-channel-bound-flag
     HasExtChannelBindingSignalling   GssapiExtension = iota
-    HasExtInquireSecContextByOid                 // GDF : https://ogf.org/documents/GFD.24.pdf
-    HasExtLocalname                              // Solaris?
-    HasExtRFC6680                                // RFC 6680 naming extensions
-    HasExtRFC5587                                // RFC 5587 mech inquiry extensions
+
+    // HasExtInquireSecContextByOid indicates support for extended context inquiry,
+    // see https://ogf.org/documents/GFD.24.pdf
+    HasExtInquireSecContextByOid
+
+    // HasExtLocalname indicates support for GSSAPI localname extensions (from Solaris)
+    HasExtLocalname
+
+    // HasExtRFC6680 indicates support for RFC 6680 naming extensions
+    HasExtRFC6680
+
+    // HasExtRFC5587 indicates support for RFC 5587 mech inquiry extensions
+    HasExtRFC5587
 )
 ```
 
@@ -377,8 +422,14 @@ The Go bindings define the `GssName` interface to represent GSSAPI names (types 
 calls: `GSS_Compare_name`, `GSS_Display_name`, `GSS_Import_name`, `GSS_Release_name`,
 `GSS_Inquire_mechs_for_name`, `GSS_Canonicalize_name`, `GSS_Export_name`, and `GSS_Duplicate_name`.
 
+Name types are defined by the `GssNameType` interface.  The `gssNameTypeImpl` implementation is provided as a convenience for provider implementations and clients of the interface.  It supports most of the well known name types.
+
 ```go
-type GssNameType int
+type GssNameType interface {
+	Oid() Oid
+	OidString() string
+	String() string
+}
 
 type GssName interface {
 	Compare(other GssName) (bool, error)
@@ -396,8 +447,7 @@ For more details on the types and interfaces related to names, see the sections 
 
 ### Mechanisms
 
-GSSAPI mechanisms are identified by unique [object identifiers (OIDs)](#object-identifiers-oids). The
-Go bindings define the `GssMech` interface:
+GSSAPI mechanisms are identified by unique [object identifiers (OIDs)](#object-identifiers-oids). The Go bindings define the `GssMech` interface:
 
 ```go
 type GssMech interface {
@@ -437,7 +487,8 @@ type GssMechAttr interface {
 }
 ```
 
-The standard implementation provides many well-known mechanism attributes including:
+The standard implementation provides many well-known mechanism attributes through the private
+`gssMechAttrImpl` type including:
 
 - `GSS_MA_MECH_CONCRETE`, `GSS_MA_MECH_PSEUDO`, `GSS_MA_MECH_COMPOSITE` - Mechanism types
 - `GSS_MA_AUTH_INIT`, `GSS_MA_AUTH_TARG` - Authentication capabilities
@@ -689,57 +740,49 @@ _mechanism name_).
 
 ### Name Types
 
-The Go bindings define the `GssNameType` concrete type and a set of constants of that type
-corresponding to the name types defined in [RFC 2743 § 4](https://datatracker.ietf.org/doc/html/rfc2743#page-85):
+The Go bindings define the `GssNameType` interface that is used to convert
+between symbolic and OID representations.
 
-| Go Bindings Constants      | RFC 2743 Reference                  |
-| -------------------------- | ----------------------------------- |
-| `GSS_NT_HOSTBASED_SERVICE` | § 4.1: Host-Based Service Name Form |
-| `GSS_NT_USER_NAME`         | § 4.2: User Name Form               |
-| `GSS_NT_MACHINE_UID_NAME`  | § 4.3: Machine UID Form             |
-| `GSS_NT_STRING_UID_NAME`   | § 4.4: String UID Form              |
-| `GSS_NT_ANONYMOUS`         | § 4.5: Anonymous Nametype           |
-| `GSS_NO_OID`               | § 4.6: GSS_C_NO_OID                 |
-| `GSS_NT_EXPORT_NAME`       | § 4.7: Exported Name Object         |
-| `GSS_NO_NAME`              | § 4.8: GSS_C_NO_NAME                |
-| `GSS_NT_COMPOSITE_EXPORT`  | RFC 6680 § 8: Composite Export Name |
+It also provides a convenience implementation `gssNameTypeImpl` that describes
+a set of well known name types from various specifications as constants:
 
-Additionally, the following Kerberos-specific name type constants are defined:
-- `GSS_KRB5_NT_PRINCIPAL_NAME` (from RFC 1964 § 2.1.1)
-- `GSS_KRB5_NT_ENTERPRISE_NAME` (from RFC 8606 § 5)
-- `GSS_KRB5_NT_X509_CERT` (for S4U2Self, MIT Kerberos 1.19)
-
-And SPKM-specific name types:
-- `GSS_SPKM_NT_USER_NAME`
-- `GSS_SPKM_NT_MACHINE_UID_NAME`
-- `GSS_SPKM_NT_STRING_UID_NAME`
+| Go Bindings Constants          | Reference                                    |
+| ------------------------------ | -------------------------------------------- |
+| `GSS_NT_HOSTBASED_SERVICE`     | RFC 2743 § 4.1: Host-Based Service Name Form |
+| `GSS_NT_USER_NAME`             | RFC 2743 § 4.2: User Name Form               |
+| `GSS_NT_MACHINE_UID_NAME`      | RFC 2743 § 4.3: Machine UID Form             |
+| `GSS_NT_STRING_UID_NAME`       | RFC 2743 § 4.4: String UID Form              |
+| `GSS_NT_ANONYMOUS`             | RFC 2743 § 4.5: Anonymous Nametype           |
+| `GSS_NO_OID`                   | RFC 2743 § 4.6: GSS_C_NO_OID                 |
+| `GSS_NT_EXPORT_NAME`           | RFC 2743 § 4.7: Exported Name Object         |
+| `GSS_NO_NAME`                  | RFC 2743 § 4.8: GSS_C_NO_NAME                |
+| `GSS_NT_COMPOSITE_EXPORT`      | RFC 6680 § 8: Composite Export Name          |
+| `GSS_KRB5_NT_PRINCIPAL_NAME`   | RFC 1964 § 2.1.1                             |
+| `GSS_KRB5_NT_ENTERPRISE_NAME`  | RFC 8606 § 5                                 |
+| `GSS_KRB5_NT_X509_CERT`        | S4U2Self, MIT Kerberos 1.19                  |
+| `GSS_SPKM_NT_USER_NAME`        | RFC 2025 § 4.1.1                             |
+| `GSS_SPKM_NT_MACHINE_UID_NAME` | RFC 2025 § 4.1.2                             |
+| `GSS_SPKM_NT_STRING_UID_NAME`  | RFC 2025 § 4.1.3                             |
 
 The `GssNameType` type implements the following methods:
 
 ```go
-type GssNameType int
-
-// Oid returns the object identifier corresponding to the name type.
-func (nt GssNameType) Oid() Oid {
-    // Implementation details
+type GssNameType interface {
+        // Oid returns the object identifier corresponding to the name type.
+        Oid() Oid
+        // OidString returns a printable version of the object identifier associated with the mechanism.
+        OidString() string
+        // String returns a printable version of the mechanism name.
+        String() string
 }
 
-// OidString returns a printable version of the object identifier associated with the name type.
-func (nt GssNameType) OidString() string {
-    // Implementation details
-}
-
-// String returns a printable version of the name type, e.g., "GSS_NT_ANONYMOUS".
-func (nt GssNameType) String() string {
-    // Implementation details
-}
 ```
 
 The following function is provided to map a name OID to a name type:
 
 ```go
 // NameFromOid returns the name type associated with an OID, or an error if the OID is unknown.
-func NameFromOid(oid Oid) (GssNameType, error) {
+func NameFromOid(oid Oid) (gssNameTypeImpl, error) {
     // Implementation details
 }
 ```
