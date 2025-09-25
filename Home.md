@@ -56,7 +56,7 @@ type Foo struct {
 // Construct a Foo using the supplied GSSAPI provider name
 func NewFoo(gssProvider string) Foo {
 	return Foo{
-		gss: gssapi.NewProvider(gssProvider),
+		gss: gssapi.MustNewProvider(gssProvider),
 	}
 }
 
@@ -101,7 +101,7 @@ import (
 )
 
 // default GSSAPI provider to use (the C bindings)
-var gsslib = "GSSAPI-C"
+var gsslib = "github.com/golang-auth/go-gssapi-c"
 
 func main() {
     // make a new Foo

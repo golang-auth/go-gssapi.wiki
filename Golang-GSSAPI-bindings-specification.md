@@ -71,7 +71,9 @@ Java specification.
 
 # Provider registration interface
 
-In order to offer flexibility to developers of target applications, this specification includes a mechanism for provider implementors to register their provider using a unique identifier.
+In order to offer flexibility to developers of target applications, this specification
+includes a mechanism for provider implementors to register their provider using a unique
+identifier.
 
 Code that uses the GSSAPI can instantiate a provider using this identifier. This allows
 application developers or end users to choose a GSSAPI implementation that meets their
@@ -86,16 +88,25 @@ that can select their preferred GSSAPI provider (such as [`go-gssapi-c`](https:/
 The provider registration interface is defined as :
 
 ```go
-type ProviderFactory func() Provider
+type ProviderConstructor func() (Provider, error)
 
-func RegisterProvider(name string, f ProviderFactory)
+func RegisterProvider(name string, f ProviderConstructor)
 
-func NewProvider(name string) Provider
+func NewProvider(name string) (Provider, error)
+
+func MustNewProvider(name string) Provider
 ```
+
 GSSAPI providers must register themselves by calling `RegisterProvider` in their `init()`
-function. Providers should document the unique name used in their call to `RegisterProvider`.
+function (to support the use of silent imports). Providers should document the unique
+name used in their call to `RegisterProvider`.
+
 This unique name is then used by consumer code to instantiate the desired GSSAPI implementation
 using the `NewProvider` method.
+
+Provider authors are strongly encouraged to use a URL formatted unique name such
+as the Go import path, and not short names that could potentially clash with
+other providers.
 
 
 ## Example
@@ -107,15 +118,21 @@ implementations would register the providers as such:
 ```go
 import "github.com/golang-auth/go-gssapi/v3"
 
+const myname = "github.com/golang-auth/go-gssapi-mit"
+
 func init() {
-    gssapi.RegisterProvider("MIT", New)
+    gssapi.RegisterProvider(myname, New)
 }
 
 // implements gssapi.Provider
 type Provider struct {}
 
-func New() gssapi.Provider {
-    return &Provider{}
+func (p Provider) Name() string {
+  return myname
+}
+
+func New() (gssapi.Provider, error) {
+    return &Provider{}, nil
 }
 ```
 
@@ -124,15 +141,21 @@ func New() gssapi.Provider {
 ```go
 import "github.com/golang-auth/go-gssapi/v3"
 
+const myname = "github.com/golang-auth/go-gssapi-purego"
+
 func init() {
-    gssapi.RegisterProvider("PureGo", New)
+    gssapi.RegisterProvider(myname, New)
 }
 
 // implements gssapi.Provider
 type Provider struct {}
 
-func New() gssapi.Provider {
-    return &Provider{}
+func (p Provider) Name() string {
+  return myname
+}
+
+func New() (gssapi.Provider, error) {
+    return &Provider{}, nil
 }
 ```
 
@@ -145,7 +168,7 @@ package ldap
 import "github.com/golang-auth/go-gssapi/v3"
 
 // the developer of the LDAP library specifies MIT as the default provider
-var Libname string = "MIT"
+var Libname string = "github.com/golang-auth/go-gssapi-mit"
 
 type LDAP struct {
         gss gssapi.Provider
@@ -154,7 +177,7 @@ type LDAP struct {
 func New() *LDAP {
     return &LDAP {
         // instantiate a provider
-        gss: gssapi.NewProvider(Libname)
+        gss: gssapi.MustNewProvider(Libname)
     }
 }
 
@@ -179,8 +202,8 @@ import (
     "github.com/golang-auth/ldap"
 )
 
-// this application prefers the Native GSSAPI provider
-var gsslib = "PureGo"
+// this application prefers the pure Go GSSAPI provider
+var gsslib = "github.com/golang-auth/go-gssapi-purego"
 
 func main() {
   // there are many ways the provider preference can be passed to the library
@@ -197,17 +220,28 @@ func main() {
 The registry interface is composed of a number of functions exposed by the `gssapi` package.
 The import path for the interface is `github.com/golang-auth/go-gssapi/v3`.
 
-#### `type ProviderFactory func() Provider`
+Provider authors are strongly encouraged to use a URL formatted unique name such
+as the Go import path, and not short names that could potentially clash with
+other providers.
 
-The `ProviderFactory` type defines the function signature passed to RegisterProvider, used
+Note that the generic interface does not provide a way to configure a
+provider.  Configuration is specific to provider implementations and so code
+making use of this generic interface cannot and shold not be configuring
+named providers.  Instead higher level code that imports specific provider
+implementations can make use of provider provided functionality to set
+any local prefrences.
+
+#### `type ProviderConstructor func() Provider`
+
+The `ProviderConstructor` type defines the function signature passed to RegisterProvider, used
 by the registration interface to create new instances of a provider.
 
 
-#### `func RegisterProvider(name string, f ProviderFactory)`
+#### `func RegisterProvider(name string, f ProviderConstructor)`
 
-The `RegisterProvider` function associates the supplied provider factory with the unique
+The `RegisterProvider` function associates the supplied provider constructor with the unique
 name for the provider.  If a provider with `name` is already registered, the new
-factory function will replace the existing registration.
+constructor function will replace the existing registration.
 
 - **Inputs**:
    - `name` : unique name (identifier) of the provider.  The author should document this
@@ -217,18 +251,31 @@ factory function will replace the existing registration.
 - **Output**:  None - the function always succeeds
 
 
-#### `func NewProvider(name string) (p Provider)`
+#### `func NewProvider(name string) (p Provider, err error)`
 
 `NewProvider` is used to instantiate a provider given its unique name.  It does this by calling
-the provider factory function registered against the name.  The function panics if `name` is
+the provider constructor function registered against the name.  The function panics if `name` is
 not registered.
 
 - **Inputs**:
   - `name` : unique name of a previously registered provider
 
 - **Output**:
-  - `p` : provider instance
+  - p: provider instance
+  - err: error if one occured, otherwise nil
 
+#### `func MustNewProvider(name string) Provider`
+
+`MustNewProvider` is a wrapper around `NewProvider` that panics on error.
+
+- **Inputs**:
+  - `name` : unique name of a previously registered provider
+
+- **Output**:
+  - p: provider instance
+
+The function panics if the provider name is not registerd or if a provider
+constructor fails.
 
 
 # GSSAPI interface
@@ -392,12 +439,13 @@ In the Go bindings, OID sets are represented as slices of `Oid` types (`[]Oid`).
 
 ### Provider
 
-The `Provider` interface is a key component that acts as a factory for GSSAPI primitives, including
+The `Provider` interface is a key component that acts as a constructor for GSSAPI primitives, including
 names, credentials, and security contexts. This interface includes implementations of the routines
 defined in RFC 2743 §§ 2.1.1, 2.2.1, 2.2.2, 2.2.9, 2.4.2 and 2.4.5:
 
 ```go
 type Provider interface {
+  Name() string
 	ImportName(name string, nameType GssNameType) (GssName, error)
 	AcquireCredential(name GssName, mechs []GssMech, usage CredUsage, lifetime time.Duration) (Credential, error)
 	InitSecContext(name GssName, opts ...InitSecContextOption) (SecContext, error)
@@ -1310,6 +1358,7 @@ server code:
 
 ```go
 type Provider interface {
+    Name() string
     ImportName(name string, nameType GssNameType) (GssName, error)                                                // RFC 2743 § 2.4.5
     AcquireCredential(name GssName, mechs []GssMech, usage CredUsage, lifetime time.Duration) (Credential, error) // RFC 2743 § 2.1.1
     InitSecContext(name GssName, opts ...InitSecContextOption) (SecContext, error)                                // RFC 2743 § 2.2.1
@@ -1319,6 +1368,11 @@ type Provider interface {
     HasExtension(e GssapiExtension) bool
 }
 ```
+
+#### `Name() string`
+
+The `Name` provider method returns the unique name of the provider
+
 
 #### `ImportName(name string, nameType GssNameType) (gn GssName, err error)`
 
