@@ -51,19 +51,19 @@ development of compatible implementations. Generic information about GSSAPI, its
 is not repeated here; refer to other documentation, including the RFCs, for those details.
 
 The Go specification includes a set of interfaces that can be implemented by different providers
-so as to provide a consistent API for developers of GSSAPI servers and clients.  Those devlopers
-import a well known module path that provides the interfaces they code to, in any source code
-files that make use of the GSSAPI.  Then individual providers can be hidden-imported at a higher
-level such as the main package to effect the implementation used by the application.  This works
+so as to provide a consistent API for developers of GSSAPI servers and clients. Those developers
+import a well-known module path that provides the interfaces they code to, in any source code
+files that make use of the GSSAPI. Then individual providers can be hidden-imported at a higher
+level such as the main package to effect the implementation used by the application. This works
 well when the developers of the application itself, and the libraries it uses that are using GSSAPI,
-are different : the library developer doesn't need to make any assumptions about the preferences
+are different: the library developer doesn't need to make any assumptions about the preferences
 of the applications that will use their library.
 
 This brings the specification close to the experience in languages such as C where developers code
 to an interface defined in a set of headers and the application links to a target implementation
 at build time.
 
-In support of implementation indepenence, the Go specification includes a provider registration interface on top of the functionality described in RFC 2743. This approach is similar to the
+In support of implementation independence, the Go specification includes a provider registration interface on top of the functionality described in RFC 2743. This approach is similar to the
 [`GSSManager functionality`](https://datatracker.ietf.org/doc/html/rfc8353#section-7.1) in the
 Java specification.
 
@@ -160,7 +160,7 @@ func New() (gssapi.Provider, error) {
 ```
 
 The developer of the example LDAP client library would code against the
-generic GSSAPI interface, possibly chooseing a default provider implemetation:
+generic GSSAPI interface, possibly choosing a default provider implementation:
 
 ```go
 package ldap
@@ -225,11 +225,11 @@ as the Go import path, and not short names that could potentially clash with
 other providers.
 
 Note that the generic interface does not provide a way to configure a
-provider.  Configuration is specific to provider implementations and so code
-making use of this generic interface cannot and shold not be configuring
-named providers.  Instead higher level code that imports specific provider
+provider. Configuration is specific to provider implementations and so code
+making use of this generic interface cannot and should not be configuring
+named providers. Instead higher level code that imports specific provider
 implementations can make use of provider provided functionality to set
-any local prefrences.
+any local preferences.
 
 #### `type ProviderConstructor func() Provider`
 
@@ -244,11 +244,11 @@ name for the provider.  If a provider with `name` is already registered, the new
 constructor function will replace the existing registration.
 
 - **Inputs**:
-   - `name` : unique name (identifier) of the provider.  The author should document this
+   - `name`: unique name (identifier) of the provider. The author should document this
      identifier for consumption by users of the provider.
-   - `f` : function that can be used to instantiate the provider
+   - `f`: function that can be used to instantiate the provider
 
-- **Output**:  None - the function always succeeds
+- **Output**: None - the function always succeeds
 
 
 #### `func NewProvider(name string) (p Provider, err error)`
@@ -258,23 +258,23 @@ the provider constructor function registered against the name.  The function pan
 not registered.
 
 - **Inputs**:
-  - `name` : unique name of a previously registered provider
+  - `name`: unique name of a previously registered provider
 
 - **Output**:
-  - p: provider instance
-  - err: error if one occured, otherwise nil
+  - `p`: provider instance
+  - `err`: error if one occurred, otherwise nil
 
 #### `func MustNewProvider(name string) Provider`
 
 `MustNewProvider` is a wrapper around `NewProvider` that panics on error.
 
 - **Inputs**:
-  - `name` : unique name of a previously registered provider
+  - `name`: unique name of a previously registered provider
 
 - **Output**:
-  - p: provider instance
+  - `p`: provider instance
 
-The function panics if the provider name is not registerd or if a provider
+The function panics if the provider name is not registered or if a provider
 constructor fails.
 
 
@@ -445,7 +445,7 @@ defined in RFC 2743 §§ 2.1.1, 2.2.1, 2.2.2, 2.2.9, 2.4.2 and 2.4.5:
 
 ```go
 type Provider interface {
-  Name() string
+	Name() string
 	ImportName(name string, nameType GssNameType) (GssName, error)
 	AcquireCredential(name GssName, mechs []GssMech, usage CredUsage, lifetime time.Duration) (Credential, error)
 	InitSecContext(name GssName, opts ...InitSecContextOption) (SecContext, error)
@@ -470,7 +470,7 @@ The Go bindings define the `GssName` interface to represent GSSAPI names (types 
 calls: `GSS_Compare_name`, `GSS_Display_name`, `GSS_Import_name`, `GSS_Release_name`,
 `GSS_Inquire_mechs_for_name`, `GSS_Canonicalize_name`, `GSS_Export_name`, and `GSS_Duplicate_name`.
 
-Name types are defined by the `GssNameType` interface.  The `gssNameTypeImpl` implementation is provided as a convenience for provider implementations and clients of the interface.  It supports most of the well known name types.
+Name types are defined by the `GssNameType` interface. The `gssNameTypeImpl` implementation is provided as a convenience for provider implementations and clients of the interface. It supports most of the well-known name types.
 
 ```go
 type GssNameType interface {
@@ -505,8 +505,8 @@ type GssMech interface {
 }
 ```
 
-The `gssMechImp` implementation is provided as a convenience for provider implementations
-and clients of the interface.  It supports the known mechanisms `GSS_MECH_KRB5`, `GSS_MECH_IAKERB`,
+The `gssMechImpl` implementation is provided as a convenience for provider implementations
+and clients of the interface. It supports the known mechanisms `GSS_MECH_KRB5`, `GSS_MECH_IAKERB`,
 `GSS_MECH_SPNEGO`, and `GSS_MECH_SPKM`.
 
 An implementation may need to obtain a `GssMech` from an OID. The standard implementation offers
@@ -976,7 +976,7 @@ type NameAttributes struct {
 }
 ```
 
-Provider support for RFC 6680 can be verified with a call to HasExension(HasExtRFC6680)
+Provider support for RFC 6680 can be verified with a call to HasExtension(HasExtRFC6680)
 
 #### Local Name Extension
 
@@ -1192,10 +1192,10 @@ tokens received from a peer after the context is fully established. One use is f
 output of `Delete()` from the peer.
 
 - **Inputs:**
- - `token`: Context token received from the peer
+  - `token`: Context token received from the peer
 
 - **Output:**
- - `err`: Error if one occurred, otherwise nil
+  - `err`: Error if one occurred, otherwise nil
 
 #### `ExpiresAt() (lifetime *GssLifetime, err error)`
 
@@ -1203,8 +1203,8 @@ output of `Delete()` from the peer.
 `GSS_Context_time` from RFC 2743 § 2.2.5.
 
 - **Output:**
- -  `lifetime`: Lifetime information including status and optional expiry time
- -  `err`: Error if one occurred, otherwise nil
+  - `lifetime`: Lifetime information including status and optional expiry time
+  - `err`: Error if one occurred, otherwise nil
 
 
 #### `Inquire() (info *SecContextInfo, err error)`
@@ -1213,14 +1213,14 @@ output of `Delete()` from the peer.
 RFC 2743 § 2.2.6.
 
 - **Output:**
- -  `info`: Information about the security context
- -  `err`: Error if one occurred, otherwise nil
+  - `info`: Information about the security context
+  - `err`: Error if one occurred, otherwise nil
 
 The `InitiatorName` and `AcceptorName` fields represent `MN` (mechanism) names. The value of
 `Flags` may change during the authentication process as more protection is added to the context.
 
 `ExpiresAt` is a structure with members indicating whether the context has expired or whether it
-has indefinite validity, otherwise the time at which it expires.  This replaces the integer value
+has indefinite validity, otherwise the time at which it expires. This replaces the integer value
 specified in RFC 2743 and 2744, that uses magic values to represent expired and indefinite states;
 these are not suitable for use with the Go time types.
 
@@ -1238,13 +1238,13 @@ This method returns the maximum unwrapped message size that, when wrapped, takes
 `outSizeMax` bytes. It implements `GSS_Wrap_size_limit` from RFC 2743 § 2.2.7.
 
 - **Inputs:**
- -  `conf`: Whether the wrapped message would include confidentiality
- -  `outSizeMax`: Maximum allowed wrapped message size
- -  `qop`: Quality of protection requested, zero for default (see RFC 2743 § 1.2.4 for details)
+  - `conf`: Whether the wrapped message would include confidentiality
+  - `outSizeMax`: Maximum allowed wrapped message size
+  - `qop`: Quality of protection requested, zero for default (see RFC 2743 § 1.2.4 for details)
 
 - **Output:**
- -  `inSizeMax`: Maximum unwrapped message size
- -  `err`: Error if one occurred, otherwise nil
+  - `inSizeMax`: Maximum unwrapped message size
+  - `err`: Error if one occurred, otherwise nil
 
 
 
@@ -1256,8 +1256,8 @@ implementing `GSS_Export_sec_context` from RFC 2743 § 2.2.8. The receiving proc
 is deactivated and no longer available for use.
 
 - **Output:**
- -  `tok`: Opaque inter-process token
- -  `err`: Error if one occurred, otherwise nil
+  - `tok`: Opaque inter-process token
+  - `err`: Error if one occurred, otherwise nil
 
 #### `GetMIC(msg []byte, qop QoP) (tok []byte, err error)`
 
@@ -1265,12 +1265,12 @@ Corresponding to `GSS_GetMIC` from RFC 2743 § 2.3.1, this method generates an i
 token over the supplied message.
 
 - **Inputs:**
- -  `msg`: Message to generate integrity token for
- -  `qop`: Quality of protection requested, zero for default (see RFC 2743 § 1.2.4 for details)
+  - `msg`: Message to generate integrity token for
+  - `qop`: Quality of protection requested, zero for default (see RFC 2743 § 1.2.4 for details)
 
 - **Output:**
- -  `tok`: Integrity token
- -  `err`: Error if one occurred, otherwise nil
+  - `tok`: Integrity token
+  - `err`: Error if one occurred, otherwise nil
 
 Detached integrity tokens generated by this method and verified by `VerifyMIC` can be used with
 protocols that cannot accept wrapped messages, by transferring the message and integrity
@@ -1283,12 +1283,12 @@ to `GSS_VerifyMIC` from RFC 2743 § 2.3.2. Message replay and sequencing feature
 supported by the underlying security context.
 
 - **Inputs:**
- -  `msg`: Message over which to validate the integrity
- -  `tok`: Integrity token generated by the peer using `GetMIC`
+  - `msg`: Message over which to validate the integrity
+  - `tok`: Integrity token generated by the peer using `GetMIC`
 
 - **Output:**
- -  `err`: Error if one occurred, otherwise nil
- -  `qop`: Quality of protection provided, zero for default (see RFC 2743 § 1.2.4 for details)
+  - `qop`: Quality of protection provided, zero for default (see RFC 2743 § 1.2.4 for details)
+  - `err`: Error if one occurred, otherwise nil
 
 
 #### `Wrap(msgIn []byte, confReq bool, qop QoP) (msgOut []byte, confState bool, err error)`
@@ -1297,14 +1297,14 @@ This method generates a new message that incorporates the input message and rele
 a single set of bytes, implementing `GSS_Wrap` from RFC 2743 § 2.3.3.
 
 - **Inputs:**
- -  `msgIn`: Input (unwrapped) message
- -  `confReq`: Whether confidentiality is required
- -  `qop`: Quality of protection requested, zero for default (see RFC 2743 § 1.2.4 for details)
+  - `msgIn`: Input (unwrapped) message
+  - `confReq`: Whether confidentiality is required
+  - `qop`: Quality of protection requested, zero for default (see RFC 2743 § 1.2.4 for details)
 
 - **Output:**
- -  `msgOut`: Wrapped message
- -  `confState`: Whether confidentiality was applied to `msgOut`
- -  `err`: Error if one occurred, otherwise nil
+  - `msgOut`: Wrapped message
+  - `confState`: Whether confidentiality was applied to `msgOut`
+  - `err`: Error if one occurred, otherwise nil
 
 The wrapped message will be encrypted if confidentiality was requested and supported.
 
@@ -1315,13 +1315,13 @@ optionally decrypts its contents depending on whether confidentiality was applie
 call.
 
 - **Inputs:**
- -  `msgIn`: Input (wrapped) message from peer
+  - `msgIn`: Input (wrapped) message from peer
 
 - **Output:**
- -  `msgOut`: Unwrapped message
- -  `confState`: Whether the wrapped message was confidential (encrypted)
- -  `qop`: Quality of protection provided, zero for default (see RFC 2743 § 1.2.4 for details)
- -  `err`: Error if one occurred, otherwise nil
+  - `msgOut`: Unwrapped message
+  - `confState`: Whether the wrapped message was confidential (encrypted)
+  - `qop`: Quality of protection provided, zero for default (see RFC 2743 § 1.2.4 for details)
+  - `err`: Error if one occurred, otherwise nil
 
 #### `ContinueNeeded() (c bool)`
 
@@ -1330,7 +1330,7 @@ the peer to complete the security context. This call is equivalent to checking f
 `GSS_S_CONTINUE_NEEDED` status from `GSS_Init_sec_context` or `GSS_Accept_sec_context`.
 
 - **Output:**
- -  `c`: Whether more message exchanges are required
+  - `c`: Whether more message exchanges are required
 
 #### `Continue(tokIn []byte) (tokOut []byte, err error)`
 
@@ -1339,11 +1339,11 @@ to process a token from the peer. It is equivalent to calling `GSS_Init_sec_cont
 `GSS_Accept_sec_context` on a partially open context.
 
 - **Inputs:**
- -  `tokIn`: Context initialization token received from the peer
+  - `tokIn`: Context initialization token received from the peer
 
 - **Output:**
- -  `tokOut`: New token to send to the peer; zero length if no token should be sent
- -  `err`: Error if one occurred, otherwise nil
+  - `tokOut`: New token to send to the peer; zero length if no token should be sent
+  - `err`: Error if one occurred, otherwise nil
 
 The caller should check the result of `ContinueNeeded` to determine whether the initialization
 loop has completed.
@@ -1381,13 +1381,13 @@ The `ImportName` provider method converts a GSS name (represented as a string) a
 to `GSS_Import_name` from RFC 2743 § 2.4.5.
 
 - **Inputs:**
- -  `name`: String representation of the name, syntax depends on `nameType`
- -  `nameType`: Type or syntax of `name`, or nil to use a mechanism-specific default printable
-   syntax
+  - `name`: String representation of the name, syntax depends on `nameType`
+  - `nameType`: Type or syntax of `name`, or nil to use a mechanism-specific default printable
+    syntax
 
 - **Output:**
- -  `gn`: GSSAPI internal name - This MUST be released using [`GssName.Release()`](#-release-err-error)
- -  `err`: Error if one occurred, otherwise nil
+  - `gn`: GSSAPI internal name - This MUST be released using [`GssName.Release()`](#-release-err-error)
+  - `err`: Error if one occurred, otherwise nil
 
 #### `AcquireCredential(name GssName, mechs []GssMech, usage CredUsage, lifetime time.Duration) (cred Credential, err error)`
 
@@ -1395,15 +1395,15 @@ The `AcquireCredential` provider method acquires credentials for use with a secu
 initiator or acceptor, corresponding to `GSS_Acquire_cred` from RFC 2743 § 2.1.1.
 
 - **Inputs:**
- -  `name`: Desired name, or nil to use a default
- -  `mechs`: Set of mechanisms to try acquiring credentials for, or nil for the default
- -  `usage`: Intended usage for the credentials: `CredUsageInitiateOnly`, `CredUsageAcceptOnly`, or
-   `CredUsageInitiateAndAccept`
- -  `lifetime`: Desired lifetime of the credentials, or zero for the maximum permitted lifetime
+  - `name`: Desired name, or nil to use a default
+  - `mechs`: Set of mechanisms to try acquiring credentials for, or nil for the default
+  - `usage`: Intended usage for the credentials: `CredUsageInitiateOnly`, `CredUsageAcceptOnly`, or
+    `CredUsageInitiateAndAccept`
+  - `lifetime`: Desired lifetime of the credentials, or zero for the maximum permitted lifetime
 
 - **Output:**
- -  `cred`: Credential object containing the acquired credential elements
- -  `err`: Error if one occurred, otherwise nil
+  - `cred`: Credential object containing the acquired credential elements
+  - `err`: Error if one occurred, otherwise nil
 
 #### `InitSecContext(name GssName, opts ...InitSecContextOption) (ctx SecContext, err error)`
 
@@ -1413,12 +1413,12 @@ intended to be called only once to begin the establishment process. If more step
 `Continue` method on the returned `SecContext` object should be used.
 
 - **Inputs:**
- -  `name`: Name of the target acceptor (peer)
- -  `opts`: Establishment options
+  - `name`: Name of the target acceptor (peer)
+  - `opts`: Establishment options
 
 - **Output:**
- -  `ctx`: Security context - This MUST be released using [`SecContext.Delete()`](#-delete-token-byte-err-error)
- -  `err`: Error if one occurred, otherwise nil
+  - `ctx`: Security context - This MUST be released using [`SecContext.Delete()`](#-delete-token-byte-err-error)
+  - `err`: Error if one occurred, otherwise nil
 
 The caller should use `ContinueNeeded` on the returned context to determine whether more token
 exchanges with the peer are required to fully establish the context. Note that some mechanisms
@@ -1435,12 +1435,12 @@ Acceptors use `AcceptSecContext` upon receiving a context initialization token f
 corresponding to `GSS_Accept_sec_context` from RFC 2743 § 2.2.2.
 
 - **Inputs:**
- -  `cred`: Acceptor credential, or nil to use the default
- -  `cb`: Channel binding information, or nil for no channel bindings
+  - `cred`: Acceptor credential, or nil to use the default
+  - `cb`: Channel binding information, or nil for no channel bindings
 
 - **Output:**
- -  `ctx`: Security context - This MUST be released using [`SecContext.Delete()`](#-delete-token-byte-err-error)
- -  `err`: Error if one occurred, otherwise nil
+  - `ctx`: Security context - This MUST be released using [`SecContext.Delete()`](#-delete-token-byte-err-error)
+  - `err`: Error if one occurred, otherwise nil
 
 The caller should check the return value of `ContinueNeeded` and use `Inquire` on the returned
 context if required.
@@ -1451,11 +1451,11 @@ Imports an inter-process token generated by a prior call to `Export`.  The metho
 the `GSS_Import_sec_context` call from RFC 2743 § 2.2.9.
 
 - **Inputs:**
- -  `b`: Inter-process token bytes
+  - `b`: Inter-process token bytes
 
 - **Output:**
- -  `ctx`: Security context - This MUST be released using [`SecContext.Release()`](#-delete-token-byte-err-error)
- -  `err`: Error if one occurred, otherwise nil
+  - `ctx`: Security context - This MUST be released using [`SecContext.Delete()`](#-delete-token-byte-err-error)
+  - `err`: Error if one occurred, otherwise nil
 
 
 #### `InquireNamesForMech(m GssMech) (nt []GssNameType, err error)`
@@ -1477,7 +1477,7 @@ Returns a list of mechanisms supported by the provider.  The method implements
 
 - **Output:**
   - `mechs`: List of supported mechanisms
-  - `err`: Error if one occured, otherwise nil
+  - `err`: Error if one occurred, otherwise nil
 
 #### `HasExtension(e GssapiExtension) bool`
 
