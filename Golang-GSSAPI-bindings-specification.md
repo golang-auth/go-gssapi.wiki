@@ -449,7 +449,7 @@ type Provider interface {
 	ImportName(name string, nameType GssNameType) (GssName, error)
 	AcquireCredential(name GssName, mechs []GssMech, usage CredUsage, lifetime time.Duration) (Credential, error)
 	InitSecContext(name GssName, opts ...InitSecContextOption) (SecContext, error)
-	AcceptSecContext(cred Credential, cb *ChannelBinding) (SecContext, error)
+	AcceptSecContext(opts ...AcceptSecContextOption) (SecContext, error)
 	ImportSecContext(b []byte) (SecContext, error)
 	InquireNamesForMech(m GssMech) ([]GssNameType, error)
 	IndicateMechs() ([]GssMech, error)
@@ -919,7 +919,7 @@ This method implements `GSS_Canonicalize_name` from RFC 2743 § 2.4.14.
 
 This method creates an exported byte representation of a mechanism name (MN) that is the result of
 a call to [`CanonicalizeName()`](#canonicalizemech-gssmech-name-gssname-err-error) or
-[`Provider.AcceptSecContext()`](#acceptseccontextcred-credential-inputtoken-byte-ctx-seccontext-tok-byte-err-error).
+[`Provider.AcceptSecContext()`](#acceptseccontextopts-acceptseccontextoption-ctx-seccontext-err-error).
 It corresponds to the `GSS_Export_name` call defined in RFC 2743 § 2.4.15.
 
 - **Outputs:**
@@ -1362,7 +1362,7 @@ type Provider interface {
     ImportName(name string, nameType GssNameType) (GssName, error)                                                // RFC 2743 § 2.4.5
     AcquireCredential(name GssName, mechs []GssMech, usage CredUsage, lifetime time.Duration) (Credential, error) // RFC 2743 § 2.1.1
     InitSecContext(name GssName, opts ...InitSecContextOption) (SecContext, error)                                // RFC 2743 § 2.2.1
-    AcceptSecContext(cred Credential, cb *ChannelBinding) (SecContext, error)                                     // RFC 2743 § 2.2.2
+    AcceptSecContext(opts ...AcceptSecContextOption) (SecContext, error)                                          // RFC 2743 § 2.2.2
     ImportSecContext(b []byte) (SecContext, error)                                                                // RFC 2743 § 2.2.9
     InquireNamesForMech(m GssMech) ([]GssNameType, error)                                                         // RFC 2743 § 2.4.12
     HasExtension(e GssapiExtension) bool
@@ -1429,14 +1429,13 @@ case.
 Note that this method does not return the actual mechanism, available protection services, or
 lifetime; callers can query that information using the `Inquire` method on the returned context.
 
-#### `AcceptSecContext(cred Credential, cb *ChannelBinding) (ctx SecContext, err error)`
+#### `AcceptSecContext(opts ...AcceptSecContextOption) (ctx SecContext, err error)`
 
 Acceptors use `AcceptSecContext` upon receiving a context initialization token from the peer,
 corresponding to `GSS_Accept_sec_context` from RFC 2743 § 2.2.2.
 
 - **Inputs:**
-  - `cred`: Acceptor credential, or nil to use the default
-  - `cb`: Channel binding information, or nil for no channel bindings
+  - `opts`: Optional context establishment parameters, see [`AcceptSecContextOption`](#context-initialization-options)
 
 - **Output:**
   - `ctx`: Security context - This MUST be released using [`SecContext.Delete()`](#-delete-token-byte-err-error)
@@ -1495,7 +1494,9 @@ advertise support for extensions beyond the standard GSSAPI specification.
 ### Context Initialization Options
 
 The following option functions are provided for generating optional parameters to the
-`InitSecContext` method:
+`InitSecContext` and `AcceptSecContext` methods:
+
+#### Initiator Options
 
 #### `WithInitiatorCredential(cred Credential) InitSecContextOption`
 
@@ -1517,10 +1518,22 @@ corresponding to the `*_req_flag` parameters of `GSS_Init_sec_context` from the 
 Supports the use of a non-default context lifetime, corresponding to the `lifetime_req` parameter
 of `GSS_Init_sec_context` from the RFC.
 
-#### `WithChannelBinding(cb *ChannelBinding) InitSecContextOption`
+#### `WithInitiatorChannelBinding(cb *ChannelBinding) InitSecContextOption`
 
 Supports the use of channel binding information when establishing the context, corresponding to
 the `input_chan_bindings` parameter of `GSS_Init_sec_context` from the RFC.
+
+#### Acceptor Options
+
+#### `WithAcceptorCredential(cred Credential) AcceptSecContextOption`
+
+Supports the use of a specific credential when accepting a security context, corresponding to the
+`acceptor_cred_handle` parameter to `GSS_Accept_sec_context` from the RFC.
+
+#### `WithAcceptorChannelBinding(cb *ChannelBinding) AcceptSecContextOption`
+
+Supports the use of channel binding information when accepting a security context, corresponding to
+the `input_chan_bindings` parameter of `GSS_Accept_sec_context` from the RFC.
 
 
 
