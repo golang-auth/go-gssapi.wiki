@@ -44,6 +44,8 @@ GSSAPI Version 2 update 1, as described in the language-neutral
 [RFC 2743](https://datatracker.ietf.org/doc/html/rfc2743) and various supplementary RFCs and other
 documents.
 
+There is information about the [wider Go auth project here](https://github.com/golang-auth/golang-auth/wiki).
+
 Although it is not as comprehensive as an RFC, it provides sufficient detail to enable the
 development of compatible implementations. Generic information about GSSAPI, its features, and usage
 is not repeated here; refer to other documentation, including the RFCs, for those details.
@@ -1324,7 +1326,7 @@ type SecContext interface {
         Unwrap([]byte) ([]byte, bool, QoP, error)
 
         ContinueNeeded() bool
-        Continue([]byte) ([]byte, error)
+        Continue([]byte) ([]byte, SecContextInfoPartial, error)
 }
 
 type SecContextInfo struct {
@@ -1532,7 +1534,7 @@ to process a token from the peer. It is equivalent to calling `GSS_Init_sec_cont
 The caller should check the result of `ContinueNeeded` to determine whether the initialization
 loop has completed.
 
-Note: Not all members of the SecContextInfoPartial struct are guaranteed to be set during the
+Note: Not all members of `info`  are guaranteed to be set during the
 context establishment process, and the values may change as additional facilities are confirmed.
 
 ### SecContext Extensions
@@ -1645,8 +1647,6 @@ support using protection services before a context is fully established. Check t
 `ProtectionReady` flag after calling `Inquire` on the returned context to determine if this is the
 case.
 
-Note that this method does not return the actual mechanism, available protection services, or
-lifetime; callers can query that information using the `Inquire` method on the returned context.
 
 #### `AcceptSecContext(opts ...AcceptSecContextOption) (ctx SecContext, err error)`
 
